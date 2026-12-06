@@ -267,8 +267,11 @@ figure('Name', '人ごとの正解率', 'Position', [100 100 1000 360]);
 b = bar(accuracy(order), 'FaceColor', 'flat');
 b.CData = repmat([0.7 0.7 0.7], numSubjects, 1);
 b.CData(isAboveChance(order), :) = repmat([0.20 0.63 0.17], sum(isAboveChance), 1);
-yline(50, ':', 'でたらめ（50%）', 'LabelHorizontalAlignment', 'left');
-yline(median(thresholdPerSubject), '--', '偶然の目安', 'LabelHorizontalAlignment', 'left');
+b.HandleVisibility = 'off';
+% 線の名前は、棒と重ならないように凡例に書く（正解率の高い順なので、右上は空いている）
+yline(median(thresholdPerSubject), 'k--', 'DisplayName', sprintf('偶然の目安（%.0f%%）', median(thresholdPerSubject)));
+yline(50, 'k:', 'DisplayName', 'でたらめ（50%）');
+legend('Location', 'northeast');
 if numSubjects <= 30
     xticks(1:numSubjects);
     xticklabels(subjectIds(order));
