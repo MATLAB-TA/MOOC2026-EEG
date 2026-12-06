@@ -4,6 +4,7 @@ function picker = mooc_ui_band_picker(controls, cfg, onChange)
 %   μ波などの選択肢と、Hz の範囲の入力欄を並べる。
 %     picker = mooc_ui_band_picker(controls, cfg, onChange)
 %       picker.band() で、選んでいる周波数帯（名前と範囲）を返す
+%       picker.controls は入力欄（条件を最初の値に戻すボタン用）
 
 presets = cfg.bands;
 uilabel(controls, 'Text', '周波数帯');
@@ -20,7 +21,8 @@ highField = uieditfield(rangeGrid, 'numeric', 'Value', presets(1).rangeHz(2), ..
     'Limits', [0.5 60], 'ValueChangedFcn', @(~, ~) rangeTyped());
 uilabel(rangeGrid, 'Text', 'Hz');
 
-picker = struct('band', @currentBand);
+picker = struct('band', @currentBand, ...
+    'controls', {{presetDropDown, lowField, highField}});
 
     function presetChosen()
         if presetDropDown.Value <= numel(presets)
