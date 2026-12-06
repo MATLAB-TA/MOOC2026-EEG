@@ -25,7 +25,8 @@ function build_course_dataset(subjects)
 %
 %   書き出しが済んでいる参加者は飛ばします。途中で止めても、もう一度
 %   実行すれば続きから処理します。作り直すときは、その参加者のファイルを
-%   消してから実行してください（ica フォルダに ICA の結果があれば再利用）。
+%   消してから実行してください（ica フォルダに ICA の結果があれば再利用。ただし、
+%   ICA の前に平均を引く処理を入れる前に保存した結果は使わず、計算し直します）。
 %
 %   配布するとき：課題ごとに zip にまとめ、GitHub のリリースに添付します
 %   （setup.m のセクション5がダウンロードするファイル名です）。ica と
@@ -112,14 +113,18 @@ EEG = eeg_hist(EEG, com);
 EEG = eeg_hist(EEG, com);
 
 % ---- ステップ3：ICA（脳以外の成分を除く） ---------------------------------------
+[EEG, com] = pop_rmbase(EEG, []);            % 各電極の平均を引く（記録のつなぎ目ごと。アプリと同じ）
+EEG = eeg_hist(EEG, com);
 icaFile = fullfile(cfg.paths.icaDir, [subjectId '_ica.mat']);
-if isfile(icaFile)
+if isfile(icaFile) && icaHasMeanRemoved(icaFile)
     EEG = loadIca(EEG, icaFile);             % 前に計算した結果を使う
     EEG = eeg_hist(EEG, ['% ICA と ICLabel は、前に計算した結果を使った（' icaFile '）']);
 else
-    [EEG, com] = pop_runica(EEG, 'icatype', 'runica', 'extended', 1, ...
+    EEG = pop_runica(EEG, 'icatype', 'runica', 'extended', 1, ...
         'rndreset', 'off', 'interrupt', 'off');                  % 乱数を固定
-    EEG = eeg_hist(EEG, com);
+    % pop_runica は、コードから呼ぶと命令（com）を返さないので、自分で書く
+    EEG = eeg_hist(EEG, ['EEG = pop_runica(EEG, ''icatype'', ''runica'', ''extended'', 1, ' ...
+        '''rndreset'', ''off'', ''interrupt'', ''off'');']);
     [EEG, com] = pop_iclabel(EEG, cfg.ica.iclabelVersion);        % 成分の種類を判定
     EEG = eeg_hist(EEG, com);
     saveIca(EEG, icaFile);
@@ -160,8 +165,15 @@ icaResult = struct( ...
     'icachansind', EEG.icachansind, ...
     'channelLabels', {{EEG.chanlocs.labels}}, ...
     'classes', {EEG.etc.ic_classification.ICLabel.classes}, ...
-    'classifications', EEG.etc.ic_classification.ICLabel.classifications);
+    'classifications', EEG.etc.ic_classification.ICLabel.classifications, ...
+    'meanRemoved', true);                    % ICA の前に平均を引いたデータで計算した
 save(icaFile, 'icaResult', '-v7');
+end
+
+function tf = icaHasMeanRemoved(icaFile)
+% 平均を引く処理を入れる前に保存した ICA の結果は使わず、計算し直す。
+loaded = load(icaFile, 'icaResult');
+tf = isfield(loaded.icaResult, 'meanRemoved') && loaded.icaResult.meanRemoved;
 end
 
 function EEG = loadIca(EEG, icaFile)
