@@ -10,6 +10,7 @@ s = app.state;
 app.steps.data.loadData(1, 2);                       % 2 = movement (R03 R07 R11)
 assert(isequal(s.runs, [3 7 11]));
 app.steps.filter.applyFilters(struct('notch', true, 'notchHz', 60, 'lowHz', 0.5, 'highHz', 45, 'resample', withCar, 'reref', withCar));
+app.steps.ica.runDemean();
 t = tic; app.steps.ica.runIca(); fprintf('ICA %.1f s\n', toc(t));
 app.steps.ica.runIclabel();
 dd = findall(app.figure, 'Type', 'uidropdown');

@@ -36,8 +36,8 @@ rectangle(ax, 'Position', [1.82 0.25 1.28 3.45], 'Curvature', 0.05, ...
     'EdgeColor', [0.16 0.40 0.70], 'LineWidth', 2, 'LineStyle', '--');
 localElectrodes(ax, 2.0, electrodeY, electrodeNames, mixing * vertcat(sources{:, 3}), t, dark);
 
-% 3. ① ICA -> components of unknown origin (in no particular order).
-localTool(ax, 3.3, {'① ICA', 'ほどく'});
+% 3. ② ICA (after ① removing each channel's mean) -> components of unknown origin (in no particular order).
+localTool(ax, 3.3, {'② ICA', 'ほどく'});
 componentOrder = [2 3 1];
 for k = 1:3
     source = componentOrder(k);
@@ -45,8 +45,8 @@ for k = 1:3
     text(ax, 4.87, sourceY(k) - 0.32, sprintf('成分%d：？', k), 'HorizontalAlignment', 'center');
 end
 
-% 4. ② ICLabel -> origin of each component; ③ noise crossed out.
-localTool(ax, 5.45, {'② ICLabel', '③ 選ぶ'});
+% 4. ③ ICLabel -> origin of each component; ④ noise crossed out.
+localTool(ax, 5.45, {'③ ICLabel', '④ 選ぶ'});
 for k = 1:3
     source = componentOrder(k);
     y = sourceY(k);
@@ -62,8 +62,8 @@ for k = 1:3
         'HorizontalAlignment', 'center', 'FontSize', 9, 'Color', sources{source, 2} * 0.8);
 end
 
-% 5. ④ Rebuild -> electrode waveforms with the brain rhythm only.
-localTool(ax, 7.6, {'④ 組み立て', '直す'});
+% 5. ⑤ Rebuild -> electrode waveforms with the brain rhythm only.
+localTool(ax, 7.6, {'⑤ 組み立て', '直す'});
 kept = [sources{:, 4}];
 cleanMixing = mixing .* kept;
 localElectrodes(ax, 8.75, electrodeY, electrodeNames, cleanMixing * vertcat(sources{:, 3}), t, dark);

@@ -12,31 +12,35 @@ group = mooc_ui_step_names(3);      % heading in the processing history
 guide = struct('title', ['STEP ' group], 'picture', @mooc_plot_ica_concept, ...
     'pictureHeight', 330, 'width', 1180, 'lines', {{ ...
     '・手元のデータは、いろいろな信号が混ざって電極に記録された波形（図の左から2列目）', ...
-    '・① ICA：各電極の平均を0にそろえてから、混ざった波形を、互いに独立な「成分」にほどく（この時点では、何の信号かは分からない）', ...
-    '・② ICLabel：各成分の要因（脳・眼・筋肉など）を自動で分類する', ...
-    '・③ 除去するノイズの成分を選ぶ', ...
-    '・④ 残した成分だけで電極の波形に組み立て直す → ノイズの少ない波形', ...
+    '・① 平均を引く：各電極の波形から平均を引き、0を中心にそろえる（ICAの下準備）', ...
+    '・② ICA：混ざった波形を、互いに独立な「成分」にほどく（この時点では、何の信号かは分からない）', ...
+    '・③ ICLabel：各成分の要因（脳・眼・筋肉など）を自動で分類する', ...
+    '・④ 除去するノイズの成分を選ぶ', ...
+    '・⑤ 残した成分だけで電極の波形に組み立て直す → ノイズの少ない波形', ...
     '左の「操作」のボタンを①から順に押します。済んだ段階には ✔ が付き、途中からやり直せます。'}});
 ui = mooc_ui_page_layout(tab, state, nav, ...
-    ['・ICAで、電極の波形を独立な「成分」にほどく' newline ...
+    ['・各電極の平均を引いてから、ICAで電極の波形を独立な「成分」にほどく' newline ...
      '・ICLabelで、各成分の要因（脳・眼・筋肉など）を分類する' newline ...
      '・ノイズの成分を除き、電極の波形に組み立て直す'], ...
-    'ControlRows', {28, 28, 28, 26, 26, 28, 28}, 'DescriptionHeight', 150, ...
+    'ControlRows', {28, 28, 28, 28, 26, 26, 28, 28}, 'DescriptionHeight', 150, ...
     'NextStep', 5, 'Guide', guide, ...
     'HistoryGroup', group);
 ui.controls.ColumnWidth = {'1x', 120};
 
-stageNames = {'decomposition', 'iclabel', 'selection', 'clean'};
-stageTexts = {'① ICAで成分に分ける', '② ICLabelで分類する', ...
-    '③ 除去する成分を決める', '④ 64電極の信号に組み立て直す'};
-stageLabels = gobjects(1, 4);
+stageNames = {'demean', 'decomposition', 'iclabel', 'selection', 'clean'};
+stageTexts = {'① 各電極の平均を引く', '② ICAで成分に分ける', '③ ICLabelで分類する', ...
+    '④ 除去する成分を決める', '⑤ 64電極の信号に組み立て直す'};
+stageLabels = gobjects(1, 5);
 stageLabels(1) = uilabel(ui.controls, 'Text', stageTexts{1});
+demeanButton = uibutton(ui.controls, 'Text', '実行', 'Tag', 'stage:demean', ...
+    'ButtonPushedFcn', @(~, ~) runDemean());
+stageLabels(2) = uilabel(ui.controls, 'Text', stageTexts{2});
 icaButton = uibutton(ui.controls, 'Text', '実行（数分）', 'Tag', 'stage:decomposition', ...
     'ButtonPushedFcn', @(~, ~) runIca());
-stageLabels(2) = uilabel(ui.controls, 'Text', stageTexts{2});
+stageLabels(3) = uilabel(ui.controls, 'Text', stageTexts{3});
 iclabelButton = uibutton(ui.controls, 'Text', '実行', 'Tag', 'stage:iclabel', ...
     'ButtonPushedFcn', @(~, ~) runIclabel());
-stageLabels(3) = uilabel(ui.controls, 'Text', stageTexts{3});
+stageLabels(4) = uilabel(ui.controls, 'Text', stageTexts{4});
 selectButton = uibutton(ui.controls, 'Text', '決定', 'Tag', 'stage:selection', ...
     'ButtonPushedFcn', @(~, ~) runSelection());
 uilabel(ui.controls, 'Text', '　　除去する成分', 'FontColor', [0.4 0.4 0.4]);
@@ -47,10 +51,10 @@ policyDropDown = uidropdown(ui.controls, ...
 uilabel(ui.controls, 'Text', '　　確率のしきい値', 'FontColor', [0.4 0.4 0.4]);
 thresholdField = uieditfield(ui.controls, 'numeric', 'Value', cfg.ica.threshold, ...
     'Limits', [0.05 0.99], 'ValueChangedFcn', @(~, ~) settingsChanged());
-stageLabels(4) = uilabel(ui.controls, 'Text', stageTexts{4});
+stageLabels(5) = uilabel(ui.controls, 'Text', stageTexts{5});
 rebuildButton = uibutton(ui.controls, 'Text', '実行', 'FontWeight', 'bold', 'Tag', 'stage:clean', ...
     'ButtonPushedFcn', @(~, ~) runRebuild());
-% Resetting the choice of ③ does not redo ③: press 「決定」 to use it.
+% Resetting the choice of ④ does not redo ④: press 「決定」 to use it.
 [resetButton, resetSettings] = mooc_ui_reset_button(ui.controls, ...
     {policyDropDown, thresholdField}, @() updateStageControls());
 resetButton.Layout.Column = [1 2];
@@ -59,18 +63,18 @@ resetButton.Layout.Column = [1 2];
 plotGrid = uigridlayout(ui.plotArea, [1 2], 'ColumnWidth', {'1x', 370}, ...
     'Padding', [0 0 0 0], 'ColumnSpacing', 14);
 
-% Left: the result pages, shown once ① is done.
+% Left: the result pages, shown once ② (ICA) is done.
 resultTabs = uitabgroup(plotGrid, 'Visible', 'off', ...
     'SelectionChangedFcn', @(~, ~) updateSideColumn());
-inspectTab = uitab(resultTabs, 'Title', '① 成分を調べる');
-compareTab = uitab(resultTabs, 'Title', '② 除去の前後を比べる');
+inspectTab = uitab(resultTabs, 'Title', '成分を調べる');
+compareTab = uitab(resultTabs, 'Title', '除去の前後を比べる');
 
 % Page ①: all scalp maps, and below them the clicked component's details.
 inspectGrid = uigridlayout(inspectTab, [3 2], 'RowHeight', {22, '1.5x', '1x'}, ...
     'ColumnWidth', {'1x', '0.8x'}, 'RowSpacing', 6);
 hintLabel = uilabel(inspectGrid, 'FontColor', [0.15 0.35 0.6], 'FontWeight', 'bold', 'Text', ...
     ['使い方：成分の図をクリックすると、下にその成分の時間変化と周波数の内訳、' ...
-     '右の「成分の要因」に ICLabel の判定（②の後）が表示されます']);
+     '右の「成分の要因」に ICLabel の判定（③の後）が表示されます']);
 hintLabel.Layout.Column = [1 2];
 gridAxes = uiaxes(inspectGrid);
 gridAxes.Layout.Column = [1 2];
@@ -80,9 +84,9 @@ spectrumAxes = uiaxes(inspectGrid);
 
 % Page ②: before / after comparison, with the replay of the experiment.
 comparePlayer = mooc_ui_wave_player(compareTab, 'Names', {'除去前', '除去後'}, ...
-    'Group', 2, 'Placeholder', '④を実行すると、除去の前後の波形が表示されます');
+    'Group', 2, 'Placeholder', '⑤を実行すると、除去の前後の波形が表示されます');
 
-% Right: what ICLabel is, and (after ②) the 7 component types.
+% Right: what ICLabel is, and (after ③) the 7 component types.
 sideGrid = uigridlayout(plotGrid, [2 1], 'RowHeight', {215, '1x'}, ...
     'Padding', [0 0 0 0], 'RowSpacing', 10);
 localIclabelPanel(sideGrid);
@@ -123,7 +127,7 @@ pointed = [];        % component under the mouse pointer
 
 api = struct('refresh', @refresh, 'setNextEnabled', ...
     @(flag) set(ui.nextButton, 'Enable', matlab.lang.OnOffSwitchState(flag)), ...
-    'runIca', @runIca, ...
+    'runDemean', @runDemean, 'runIca', @runIca, ...
     'runIclabel', @runIclabel, 'runSelection', @runSelection, 'runRebuild', @runRebuild, ...
     'selectComponent', @selectComponent, 'pointAt', @pointAt, ...
     'showPage', @showPage, 'stop', comparePlayer.stop, 'guide', ui.guide, ...
@@ -132,32 +136,35 @@ api = struct('refresh', @refresh, 'setNextEnabled', ...
     'setSettings', @setSettings);
 refresh();
 
-% ---- Callbacks: the four stages --------------------------------------------
+% ---- Callbacks: the five stages --------------------------------------------
 % Each stage runs through mooc_ui_run_steps, which first clears that stage
 % and the later ones, then adds the stage to the processing history.
 
-    function runIca()
-        demeaned = [];     % the filtered data with each channel's mean removed
-        stage = mooc_ui_step('decomposition', '各電極の平均を引く（平均を0にそろえる）', ...
+    function runDemean()
+        stage = mooc_ui_step('demean', '各電極の平均を引く（平均を0にそろえる）', ...
             'pop_rmbase', @removeMean, ...
             {'EEG = pop_rmbase(EEG, []);  % [] = 全体の平均（記録のつなぎ目ごと）を引く'});
-        stage(2) = mooc_ui_step('decomposition', 'ICAで成分に分ける（数分かかります）', ...
+        runStage(stage);
+
+        function detail = removeMean()
+            % Continuous data: the mean of each recording (between the
+            % 'boundary' marks of the joined runs) is removed separately.
+            state.demeanedEEG = pop_rmbase(state.filteredEEG, []);
+            offset = max(abs(mean(state.filteredEEG.data, 2)));
+            detail = sprintf('平均のずれ（最大 %.2f µV）を0にした', offset);
+        end
+    end
+
+    function runIca()
+        stage = mooc_ui_step('decomposition', 'ICAで成分に分ける（数分かかります）', ...
             'pop_runica', @decompose, ...
             {'EEG = pop_runica(EEG, ''icatype'', ''runica'', ''extended'', 1, ''rndreset'', ''off'');', ...
              '% rndreset off：乱数を固定し、やり直しても同じ結果にする', ...
              '% 成分の数は、pop_runica が独立な信号の数（データの次元）に合わせて自動で決める'});
         runStage(stage);
 
-        function detail = removeMean()
-            % Continuous data: the mean of each recording (between the
-            % 'boundary' marks of the joined runs) is removed separately.
-            demeaned = pop_rmbase(state.filteredEEG, []);
-            offset = max(abs(mean(state.filteredEEG.data, 2)));
-            detail = sprintf('平均のずれ（最大 %.2f µV）を0にした', offset);
-        end
-
         function detail = decompose()
-            state.icaDecomposedEEG = pop_runica(demeaned, 'icatype', 'runica', ...
+            state.icaDecomposedEEG = pop_runica(state.demeanedEEG, 'icatype', 'runica', ...
                 'extended', 1, 'rndreset', 'off', 'interrupt', 'off');
             componentCount = size(state.icaDecomposedEEG.icaweights, 1);
             detail = sprintf('%d 個の成分に分けました', componentCount);
@@ -210,7 +217,7 @@ refresh();
         function detail = rebuild()
             if all(state.rejectMask)
                 error('mooc2026:AllComponentsRejected', ...
-                    'すべての成分が除去対象です。③の選び方を見直してください。');
+                    'すべての成分が除去対象です。④の選び方を見直してください。');
             end
             state.cleanEEG = pop_subcomp(state.icaEEG, find(state.rejectMask), 0);
             detail = sprintf('%d 個を除去し、%d 個を残しました', ...
@@ -225,7 +232,7 @@ refresh();
     end
 
     function settingsChanged()
-        % A new choice redoes only ③ (and clears ④); the ICA is kept.
+        % A new choice redoes only ④ (and clears ⑤); the ICA is kept.
         updateStageControls();
         if state.isDone('selection')
             runSelection();
@@ -233,7 +240,7 @@ refresh();
     end
 
     function setSettings(policy, threshold)
-        % As if the choice of ③ were changed by hand (used by tests).
+        % As if the choice of ④ were changed by hand (used by tests).
         policyDropDown.Value = policy;
         thresholdField.Value = threshold;
         settingsChanged();
@@ -287,7 +294,7 @@ refresh();
     end
 
     function toggleSelected()
-        % Changing one component by hand changes ③, so ④ must be redone.
+        % Changing one component by hand changes ④, so ⑤ must be redone.
         if isempty(selected)
             return;
         end
@@ -316,7 +323,8 @@ refresh();
             end
             stageLabels(k).Text = [mark stageTexts{k}];
         end
-        icaButton.Enable = state.isDone('filtered');
+        demeanButton.Enable = state.isDone('filtered');
+        icaButton.Enable = state.isDone('demean');
         iclabelButton.Enable = state.isDone('decomposition');
         selectButton.Enable = state.isDone('iclabel');
         policyDropDown.Enable = state.isDone('iclabel');
@@ -326,7 +334,7 @@ refresh();
     end
 
     function updateResultView()
-        % Nothing until ①; the scalp maps after ①; their types after ②.
+        % Nothing until ② (ICA); the scalp maps after ②; their types after ③.
         hasIca = state.isDone('decomposition');
         resultTabs.Visible = hasIca;
         typePanel.Visible = state.isDone('iclabel');
@@ -363,17 +371,17 @@ refresh();
             icaGrid.setRejected(false(1, size(shownIca, 1)));
         end
         if ~isempty(selected)
-            selectComponent(selected);      % the colors may have changed with ②
+            selectComponent(selected);      % the colors may have changed with ③
         else
             updateTypePanel();
         end
         if ~state.isDone('clean')
-            comparePlayer.clear('④を実行すると、除去の前後の波形が表示されます');
+            comparePlayer.clear('⑤を実行すると、除去の前後の波形が表示されます');
         end
     end
 
     function [name, color] = componentStyle(component)
-        % ICLabel's class after ②; no name and gray before.
+        % ICLabel's class after ③; no name and gray before.
         if state.isDone('iclabel')
             [name, color] = mooc_style('icClass', localBestClass(state.icaEEG, component));
             name = char(name);

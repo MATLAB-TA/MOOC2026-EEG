@@ -82,6 +82,8 @@ if state.isDone('clean')
     texts{3} = sprintf('%d成分中 %d個を除去', numel(state.rejectMask), nnz(state.rejectMask));
 elseif state.isDone('decomposition')
     texts{3} = '途中（成分に分解済み）';
+elseif state.isDone('demean')
+    texts{3} = '途中（平均を引いた）';
 end
 if state.isDone('erd')
     texts{4} = sprintf('%d回を平均（%g〜%g Hz）', state.epochEEG.trials, state.erd.bandHz);

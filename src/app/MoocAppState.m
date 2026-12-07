@@ -4,7 +4,7 @@ classdef MoocAppState < handle
     %   どの段階をやり直すと、どの結果が消えるかも、ここで決めている。
 
     properties (Constant)
-        Stages = {'raw', 'filtered', 'decomposition', 'iclabel', ...
+        Stages = {'raw', 'filtered', 'demean', 'decomposition', 'iclabel', ...
             'selection', 'clean', 'epoch', 'erd'}
     end
 
@@ -17,7 +17,8 @@ classdef MoocAppState < handle
 
         rawEEG = []             % raw
         filteredEEG = []        % filtered
-        icaDecomposedEEG = []   % decomposition (filtered data + ICA weights)
+        demeanedEEG = []        % demean (filtered data with each channel's mean removed)
+        icaDecomposedEEG = []   % decomposition (demeaned data + ICA weights)
         icaEEG = []             % iclabel (decomposition + class probabilities)
         rejectMask = []         % selection: true = component removed
         cleanEEG = []           % clean
@@ -55,6 +56,8 @@ classdef MoocAppState < handle
                         obj.rawEEG = [];
                     case 'filtered'
                         obj.filteredEEG = [];
+                    case 'demean'
+                        obj.demeanedEEG = [];
                     case 'decomposition'
                         obj.icaDecomposedEEG = [];
                     case 'iclabel'
@@ -78,6 +81,7 @@ classdef MoocAppState < handle
             switch stage
                 case 'raw',           done = ~isempty(obj.rawEEG);
                 case 'filtered',      done = ~isempty(obj.filteredEEG);
+                case 'demean',        done = ~isempty(obj.demeanedEEG);
                 case 'decomposition', done = ~isempty(obj.icaDecomposedEEG);
                 case 'iclabel',       done = ~isempty(obj.icaEEG);
                 case 'selection',     done = ~isempty(obj.rejectMask);
