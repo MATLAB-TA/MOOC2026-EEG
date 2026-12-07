@@ -2,6 +2,8 @@
 
 Run on 2026-12-07. MATLAB R2026b, EEGLAB 2026.0.0 (ICLabel 1.7, dipfit 5.6). Data: PhysioNet EEGMMIDB, R03, R07 and R11 (actual movement; T1 = left fist, T2 = right fist), all 104 subjects (S088, S089, S092, S100 and S104 excluded).
 
+> **Follow-up**: results of rerunning with the IC exclusion changed to "remove only artifact ICs with probability ≥ 0.8, keep Brain and Other" are in [README_v2.md](README_v2.md) (S042 and S007 still at the top, S093 and S029 newly added; the ipsilateral μ tendency remains).
+
 ## Conclusions
 
 - **ERD occurs in almost everyone, but subjects whose ERD lateralizes clearly in both fists are rare.** Using the student's code unchanged, the post-cue 0.5–2.5 s average fell at all four points (C3/C4 × left/right fist) in 86 of 104 subjects for μ (8–13 Hz) and 93 for β (13–30 Hz). Subjects whose single trials showed significant contralaterality in both fists (each fist p < 0.05, plus interaction FDR q < 0.05) were **2 for μ (S007, S106) and 2 for β (S003, S049)**.
