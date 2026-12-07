@@ -70,7 +70,7 @@ if state.isDone('filtered')
     settings = state.filteredEEG.etc.mooc.filterSettings;
     parts = {};
     if settings.notch.enabled
-        parts{end + 1} = sprintf('%d Hz除去', settings.notch.frequencyHz);
+        parts{end + 1} = sprintf('%g Hz除去', settings.notch.frequencyHz);
     end
     parts{end + 1} = sprintf('%g〜%g Hz', settings.bandpass.lowHz, settings.bandpass.highHz);
     if settings.reref.enabled
