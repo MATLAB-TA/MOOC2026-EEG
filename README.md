@@ -182,6 +182,7 @@ EEG = mooc_import_run(1, 4, cfg);                              % S001 の R04（
 EEG = pop_chanedit(EEG, 'lookup', cfg.paths.channelLocationFile);
 EEG = pop_eegfiltnew(EEG, 59, 61, [], 1);                      % 60 Hz の電源ノイズ
 EEG = pop_eegfiltnew(EEG, 0.5, 45);                            % 0.5〜45 Hz を残す
+EEG = pop_rmbase(EEG, []);                                     % 各電極の平均を引く
 EEG = pop_runica(EEG, 'icatype', 'runica', 'extended', 1, 'rndreset', 'off');
 EEG = pop_iclabel(EEG, 'default');
 [~, best] = max(EEG.etc.ic_classification.ICLabel.classifications, [], 2);
